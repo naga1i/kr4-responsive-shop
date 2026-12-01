@@ -73,6 +73,21 @@
   window.addEventListener('electrostore:change', syncFavoriteButtons);
   syncFavoriteButtons();
 
+  // 0.6. Вывод результатов работы базовых JS-функций в консоль браузера
+  const sampleProducts = [store.PRODUCTS[0], store.PRODUCTS[4], store.PRODUCTS[11]].filter(Boolean);
+  console.groupCollapsed('CoreMirea — проверка JS-функций (цена, скидка, статус, описание)');
+  sampleProducts.forEach((item) => {
+    const discount = store.calculateDiscount(item.price, item.oldPrice || 0);
+    console.log({
+      sku: item.sku,
+      formattedPrice: store.formatPrice(item.price),
+      discount,
+      status: store.getProductStatus(item),
+      summary: store.getProductSummary(item),
+    });
+  });
+  console.groupEnd();
+
   // 1. Плавный возврат «Наверх» и блокировка прокрутки фона для <dialog>
   const scrollTopButton = document.getElementById('scroll-top');
   let pageScrollPosition = 0;

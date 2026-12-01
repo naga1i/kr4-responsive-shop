@@ -6,7 +6,7 @@
   /* Тёмная тема по умолчанию — графит + кобальтовый синий */
   --color-bg: #111318;
   --color-text: #eef1f6;
-  --color-muted: #939cad;
+  --color-muted: #9fa8b8;
   --color-primary: #2563eb;
   --color-primary-dark: #1d4ed8;
   --color-primary-light: #60a5fa;
@@ -739,7 +739,7 @@ html[data-theme="light"] .theme-toggle__icon--moon {
 }
 
 .product-card--unavailable {
-  opacity: 0.78;
+  opacity: 0.86;
 }
 
 .product-card__media {
@@ -777,7 +777,7 @@ html[data-theme="light"] .theme-toggle__icon--moon {
 }
 
 .product-card--discount .product-card__badge {
-  background-color: var(--color-warning);
+  background-color: #b45309;
   color: var(--color-white);
 }
 

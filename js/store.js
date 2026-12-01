@@ -462,6 +462,37 @@
   const formatPrice = (num) =>
     `${Number(num || 0).toLocaleString('ru-RU')} руб.`;
 
+  const calculateDiscount = (price, oldPriceOrPercent = 0) => {
+    const current = Number(price) || 0;
+    const second = Number(oldPriceOrPercent) || 0;
+    if (second > current) {
+      const amount = second - current;
+      const percent = Math.round((amount / second) * 100);
+      return { amount, percent, finalPrice: current };
+    }
+    if (second > 0 && second <= 100) {
+      const amount = Math.round((current * second) / 100);
+      return { amount, percent: second, finalPrice: Math.max(0, current - amount) };
+    }
+    return { amount: 0, percent: 0, finalPrice: current };
+  };
+
+  const getProductStatus = (product) => {
+    if (!product || !product.available) return 'Нет в наличии';
+    if (product.oldPrice && product.oldPrice > product.price) return 'В наличии со скидкой';
+    if (product.badge === 'Новинка') return 'В наличии (Новинка)';
+    if (product.badge === 'Хит') return 'В наличии (Хит продаж)';
+    return 'В наличии';
+  };
+
+  const getProductSummary = (product) => {
+    if (!product) return '';
+    const discount = calculateDiscount(product.price, product.oldPrice || 0);
+    const discountPart =
+      discount.amount > 0 ? ` (скидка ${discount.percent}%, −${formatPrice(discount.amount)})` : '';
+    return `${product.name} [${product.sku}] — ${formatPrice(product.price)}${discountPart} • ${getProductStatus(product)}`;
+  };
+
   const getTheme = () => localStorage.getItem(STORAGE_KEYS.THEME) || 'dark';
 
   const setTheme = (theme) => {
@@ -600,6 +631,9 @@
     BONUS_RATE,
     MAX_BONUS_SHARE,
     formatPrice,
+    calculateDiscount,
+    getProductStatus,
+    getProductSummary,
     getTheme,
     setTheme,
     getProfile,
