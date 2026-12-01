@@ -27,8 +27,18 @@
       theme: store.getTheme(),
       profile: store.getProfile(),
       orders: store.getOrders(),
+      favorites: store.getFavorites(),
     };
   }
+
+  const HeartIcon = ({ filled = false } = {}) =>
+    h(
+      'svg',
+      { viewBox: '0 0 24 24', 'aria-hidden': 'true', className: filled ? 'icon-heart icon-heart--filled' : 'icon-heart' },
+      h('path', {
+        d: 'M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z',
+      })
+    );
 
   const UserIcon = () =>
     h(
@@ -81,9 +91,10 @@
   // 1. Панель пользователя в шапке
   // ===============================
   function HeaderActionsWidget() {
-    const { theme, profile } = useElectroStore();
+    const { theme, profile, favorites } = useElectroStore();
     const path = window.location.pathname;
     const isAccountPage = path.endsWith('account.html');
+    const isFavoritesPage = path.endsWith('favorites.html');
     const firstName = (profile.name || 'Кабинет').trim().split(/\s+/)[0] || 'Кабинет';
     const isLight = theme === 'light';
     const themeLabel = isLight ? 'Включить тёмную тему' : 'Включить светлую тему';
@@ -94,17 +105,31 @@
       h(
         'a',
         {
+          className: `header-action-link${isFavoritesPage ? ' header-action-link--active' : ''}`,
+          href: 'favorites.html',
+          title: 'Избранные комплектующие',
+          'aria-label': `Избранное (${favorites.length})`,
+        },
+        h(HeartIcon, { filled: favorites.length > 0 }),
+        h('span', { className: 'header-action-link__label' }, 'Избранное'),
+        favorites.length > 0
+          ? h('span', { className: 'header-action-link__badge' }, favorites.length)
+          : null
+      ),
+      h(
+        'a',
+        {
           className: `header-action-link${isAccountPage ? ' header-action-link--active' : ''}`,
           href: 'account.html',
           title: 'Личный кабинет покупателя',
         },
         h(UserIcon),
-        h('span', null, firstName)
+        h('span', { className: 'header-action-link__label' }, firstName)
       ),
       h(
         'button',
         {
-          className: 'button button--primary button--sm',
+          className: 'button button--primary button--sm header-quick-btn',
           type: 'button',
           onClick: () => {
             if (window.openQuickOrderModal) window.openQuickOrderModal(1);
@@ -135,6 +160,9 @@
     const q = question.toLowerCase();
     if (q.includes('видеокарт') || q.includes('4070') || q.includes('5060') || q.includes('2k')) {
       return 'В наличии Palit GeForce RTX 4070 SUPER 12GB (83 490 руб.) для 2K Ultra и PNY GeForce RTX 5060 Ti 16GB (56 990 руб.) с 16 ГБ памяти. Все карты новые, в заводских пломбах.';
+    }
+    if (q.includes('конфигуратор') || q.includes('сборк') || q.includes('совмест')) {
+      return 'В разделе «Конфигуратор» можно собрать ПК по комплектующим с автоматической проверкой сокетов (AM5 / LGA 1700), расчётом энергопотребления и мощности БП, а также заказать сборку с проверкой.';
     }
     if (q.includes('сокет') || q.includes('am5') || q.includes('1700') || q.includes('процессор') || q.includes('плат')) {
       return 'Под AMD Ryzen 7 7800X3D (Socket AM5) подходят платы на чипсете B650 и память DDR5. Под Intel Core i5-14600KF (Socket LGA 1700) — платы B760. В каталоге можно сразу отфильтровать товары по сокету.';
@@ -291,6 +319,8 @@
   // 3. Карточка товара
   // ===============================
   function ProductCard({ product }) {
+    const { favorites } = useElectroStore();
+    const isFav = favorites.includes(product.id);
     const imgProps = product.responsiveBase
       ? {
           src: `${product.responsiveBase}-640.jpg`,
@@ -322,7 +352,19 @@
           height: 480,
           loading: 'lazy',
         }),
-        product.badge ? h('span', { className: 'product-card__badge' }, product.badge) : null
+        product.badge ? h('span', { className: 'product-card__badge' }, product.badge) : null,
+        h(
+          'button',
+          {
+            className: `product-card__fav${isFav ? ' is-active' : ''}`,
+            type: 'button',
+            'aria-pressed': String(isFav),
+            'aria-label': isFav ? 'Удалить из избранного' : 'Добавить в избранное',
+            title: isFav ? 'Удалить из избранного' : 'Добавить в избранное',
+            onClick: () => store.toggleFavorite(product.id),
+          },
+          h(HeartIcon, { filled: isFav })
+        )
       ),
       h(
         'div',
@@ -661,7 +703,7 @@
   // 5. Страница «Личный кабинет» (account.html)
   // ===============================
   function AccountApp() {
-    const { profile, orders } = useElectroStore();
+    const { profile, orders, favorites } = useElectroStore();
     const [activeTab, setActiveTab] = useState('orders');
     const [formState, setFormState] = useState(profile);
     const [savedBanner, setSavedBanner] = useState(false);
@@ -709,6 +751,11 @@
             'div',
             { style: { display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '16px' } },
             h('span', { className: 'product__chip' }, `Заказов: ${orders.length}`),
+            h(
+              'a',
+              { className: 'product__chip', href: 'favorites.html', style: { textDecoration: 'none' } },
+              `Избранное: ${favorites.length}`
+            ),
             h('span', { className: 'product__chip' }, 'Постоянный покупатель')
           )
         ),
@@ -729,8 +776,9 @@
           h(
             'div',
             { style: { display: 'flex', flexWrap: 'wrap', gap: '10px' } },
-            h('a', { className: 'button button--primary button--sm', href: 'catalog.html' }, 'В каталог товаров'),
-            h('a', { className: 'button button--secondary button--sm', href: 'order.html' }, 'Оформить заказ')
+            h('a', { className: 'button button--primary button--sm', href: 'configurator.html' }, 'Конфигуратор ПК'),
+            h('a', { className: 'button button--secondary button--sm', href: 'catalog.html' }, 'В каталог'),
+            h('a', { className: 'button button--secondary button--sm', href: 'favorites.html' }, 'Избранное')
           )
         )
       ),
@@ -1382,6 +1430,782 @@
     );
   }
 
+  // ===============================
+  // 7. Страница «Избранное» (favorites.html)
+  // ===============================
+  function FavoritesApp() {
+    const { favorites } = useElectroStore();
+    const favoriteProducts = useMemo(
+      () => store.PRODUCTS.filter((p) => favorites.includes(p.id)),
+      [favorites]
+    );
+    const totalSum = useMemo(
+      () => favoriteProducts.reduce((sum, p) => sum + p.price, 0),
+      [favoriteProducts]
+    );
+
+    if (favoriteProducts.length === 0) {
+      return h(
+        'section',
+        { className: 'section' },
+        h(
+          'div',
+          { className: 'empty-state' },
+          h('h2', { style: { margin: '0 0 8px', fontSize: '20px' } }, 'В избранном пока пусто'),
+          h(
+            'p',
+            { className: 'text-muted', style: { margin: '0 auto 20px', maxWidth: '460px' } },
+            'Нажмите на иконку сердца на любой карточке товара, чтобы сохранить комплектующие для сравнения или будущей сборки ПК.'
+          ),
+          h(
+            'div',
+            { style: { display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: '10px' } },
+            h('a', { className: 'button button--primary', href: 'catalog.html' }, 'Перейти в каталог'),
+            h('a', { className: 'button button--secondary', href: 'configurator.html' }, 'Открыть конфигуратор ПК')
+          )
+        )
+      );
+    }
+
+    return h(
+      'section',
+      { className: 'section' },
+      h(
+        'div',
+        { className: 'favorites-bar' },
+        h(
+          'div',
+          { className: 'favorites-bar__stats' },
+          h('span', { className: 'product__chip' }, `Товаров: ${favoriteProducts.length}`),
+          h(
+            'span',
+            { className: 'favorites-bar__sum' },
+            `Общая стоимость: ${store.formatPrice(totalSum)}`
+          )
+        ),
+        h(
+          'div',
+          { className: 'favorites-bar__actions' },
+          h('a', { className: 'button button--primary button--sm', href: 'configurator.html' }, 'Собрать ПК'),
+          h(
+            'button',
+            {
+              className: 'button button--secondary button--sm',
+              type: 'button',
+              onClick: () => store.clearFavorites(),
+            },
+            'Очистить список'
+          )
+        )
+      ),
+      h(
+        'div',
+        { className: 'products-grid' },
+        favoriteProducts.map((product) => h(ProductCard, { key: product.id, product }))
+      )
+    );
+  }
+
+  // ===============================
+  // 8. Конфигуратор ПК (configurator.html)
+  // ===============================
+  const BUILD_PRESETS = {
+    am5: {
+      label: 'Игровой 2K (AMD AM5)',
+      build: { cpu: 2, mobo: 7, gpu: 1, ram: 3, ssd: 4, cooler: 9, psu: 10, case: 11 },
+    },
+    lga1700: {
+      label: 'Универсальный (Intel LGA 1700)',
+      build: { cpu: 6, mobo: 8, gpu: 5, ram: 3, ssd: 4, cooler: 9, psu: 10, case: 11 },
+    },
+    empty: {
+      label: 'Очистить сборку',
+      build: { cpu: '', mobo: '', gpu: '', ram: '', ssd: '', cooler: '', psu: '', case: '' },
+    },
+  };
+
+  function ConfiguratorApp() {
+    const { profile, favorites } = useElectroStore();
+    const urlParams = new URLSearchParams(window.location.search);
+    const addParam = Number(urlParams.get('add'));
+
+    const [build, setBuild] = useState(() => {
+      const saved = store.getSavedBuild();
+      const base = saved ? { ...BUILD_PRESETS.empty.build, ...saved } : { ...BUILD_PRESETS.am5.build };
+      if (addParam) {
+        const slotId = store.getSlotForProductId(addParam);
+        const prod = store.PRODUCTS.find((p) => p.id === addParam && p.available);
+        if (slotId && prod) {
+          base[slotId] = prod.id;
+        }
+      }
+      return base;
+    });
+
+    const [selectedAddons, setSelectedAddons] = useState(['pc_assembly']);
+    const [delivery, setDelivery] = useState('pickup');
+    const [useBonuses, setUseBonuses] = useState(false);
+    const [bonusInput, setBonusInput] = useState(Number(profile.bonusPoints) || 0);
+    const [name, setName] = useState(profile.name || '');
+    const [phone, setPhone] = useState(profile.phone || '');
+    const [email, setEmail] = useState(profile.email || '');
+    const [comment, setComment] = useState('');
+    const [agreed, setAgreed] = useState(true);
+    const [submittedOrder, setSubmittedOrder] = useState(null);
+
+    useEffect(() => {
+      store.saveBuild(build);
+    }, [build]);
+
+    const availableBalance = Number(profile.bonusPoints) || 0;
+
+    const setSlot = (slotId, val) => {
+      setBuild((prev) => ({ ...prev, [slotId]: val ? Number(val) : '' }));
+    };
+
+    const toggleAddon = (id) => {
+      setSelectedAddons((prev) =>
+        prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+      );
+    };
+
+    const analysis = useMemo(() => {
+      const selectedItems = [];
+      store.BUILDER_SLOTS.forEach((slot) => {
+        const pid = Number(build[slot.id]);
+        if (pid) {
+          const prod = store.PRODUCTS.find((p) => p.id === pid);
+          if (prod) selectedItems.push({ slot, product: prod });
+        }
+      });
+
+      const cpu = build.cpu ? store.PRODUCTS.find((p) => p.id === Number(build.cpu)) : null;
+      const mobo = build.mobo ? store.PRODUCTS.find((p) => p.id === Number(build.mobo)) : null;
+      const psu = build.psu ? store.PRODUCTS.find((p) => p.id === Number(build.psu)) : null;
+
+      const socketConflict = Boolean(cpu && mobo && cpu.socket && mobo.socket && cpu.socket !== mobo.socket);
+      const rawTdp = selectedItems.reduce((sum, item) => sum + (Number(item.product.tdp) || 0), 0);
+      const systemTdp = selectedItems.length > 0 ? rawTdp + 30 : 0;
+      const recommendedPsu = systemTdp > 0 ? Math.max(450, Math.ceil((systemTdp * 1.45) / 50) * 50) : 0;
+      const psuInsufficient = Boolean(psu && psu.psuWatts && psu.psuWatts < recommendedPsu);
+
+      const missingRequired = store.BUILDER_SLOTS.filter((s) => s.required && !build[s.id]).map((s) => s.title);
+
+      const partsTotal = selectedItems.reduce((sum, item) => sum + item.product.price, 0);
+      const addonObjs = store.BUILDER_ADDONS.filter((a) => selectedAddons.includes(a.id));
+      const addonsSum = addonObjs.reduce((sum, a) => sum + a.price, 0);
+      const deliveryPrice =
+        delivery === 'pickup' ? 0 : delivery === 'express' ? 890 : partsTotal >= 30000 ? 0 : 490;
+
+      const subtotal = partsTotal + addonsSum;
+      const maxRedeemable = Math.max(
+        0,
+        Math.min(availableBalance, Math.floor(subtotal * store.MAX_BONUS_SHARE))
+      );
+      const bonusesUsed = useBonuses
+        ? Math.max(0, Math.min(Number(bonusInput) || 0, maxRedeemable))
+        : 0;
+      const finalTotal = Math.max(0, subtotal + deliveryPrice - bonusesUsed);
+      const bonusCashback = selectedItems.length > 0 ? store.calcCashback(finalTotal) : 0;
+
+      return {
+        selectedItems,
+        cpu,
+        mobo,
+        psu,
+        socketConflict,
+        systemTdp,
+        recommendedPsu,
+        psuInsufficient,
+        missingRequired,
+        partsTotal,
+        addonObjs,
+        addonsSum,
+        deliveryPrice,
+        maxRedeemable,
+        bonusesUsed,
+        finalTotal,
+        bonusCashback,
+      };
+    }, [build, selectedAddons, delivery, useBonuses, bonusInput, availableBalance]);
+
+    const fixSocketMismatch = () => {
+      if (!analysis.cpu) return;
+      const matchingMobo = store.PRODUCTS.find(
+        (p) => p.category === 'mobo' && p.socket === analysis.cpu.socket && p.available
+      );
+      if (matchingMobo) setSlot('mobo', matchingMobo.id);
+    };
+
+    const deliveryLabels = {
+      pickup: 'Самовывоз из пункта выдачи (пр-т Вернадского, 78)',
+      courier: 'Курьерская доставка по Москве',
+      express: 'Экспресс-доставка за 2 часа',
+    };
+
+    const handleSubmit = (e) => {
+      e.preventDefault();
+      if (analysis.selectedItems.length === 0 || analysis.socketConflict) return;
+      if (!e.currentTarget.checkValidity()) {
+        e.currentTarget.reportValidity();
+        return;
+      }
+
+      const shortNames = analysis.selectedItems
+        .slice(0, 3)
+        .map((item) => item.product.sku)
+        .join(' + ');
+      const extraCount =
+        analysis.selectedItems.length > 3 ? ` и ещё ${analysis.selectedItems.length - 3} поз.` : '';
+
+      const result = store.addOrder({
+        productName: `Сборка ПК (${analysis.selectedItems.length} компл.): ${shortNames}${extraCount}`,
+        addons: analysis.addonObjs.map((a) => a.title),
+        delivery: deliveryLabels[delivery],
+        total: analysis.finalTotal,
+        bonusesUsed: analysis.bonusesUsed,
+      });
+
+      setUseBonuses(false);
+      setSubmittedOrder(result);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    const filledCount = analysis.selectedItems.length;
+    const totalSlots = store.BUILDER_SLOTS.length;
+    const progressPct = Math.round((filledCount / totalSlots) * 100);
+
+    return h(
+      React.Fragment,
+      null,
+      submittedOrder
+        ? h(
+            'div',
+            {
+              className: 'alert-box alert-box--success',
+              style: { width: 'min(100% - 32px, 1180px)', margin: '0 auto 24px' },
+              role: 'status',
+            },
+            h('strong', null, `Сборка #${submittedOrder.order.orderNumber} оформлена! `),
+            submittedOrder.bonusesUsed > 0 ? `Списано ${submittedOrder.bonusesUsed} Б. ` : '',
+            'Начислено ',
+            h('strong', null, `+${submittedOrder.bonusEarned} Б (1%)`),
+            ' — детали сохранены в ',
+            h('a', { href: 'account.html' }, 'Личном кабинете'),
+            '.'
+          )
+        : null,
+      h(
+        'section',
+        { className: 'section', style: { marginBottom: '20px' } },
+        h(
+          'div',
+          { className: 'configurator-presets' },
+          h('span', { className: 'configurator-presets__label' }, 'Готовые пресеты:'),
+          h(
+            'div',
+            { className: 'configurator-presets__list' },
+            Object.entries(BUILD_PRESETS).map(([key, preset]) =>
+              h(
+                'button',
+                {
+                  key,
+                  type: 'button',
+                  className: key === 'empty' ? 'button button--secondary button--sm' : 'button button--primary button--sm',
+                  onClick: () => setBuild({ ...preset.build }),
+                },
+                preset.label
+              )
+            )
+          )
+        )
+      ),
+      h(
+        'form',
+        { onSubmit: handleSubmit },
+        h(
+          'section',
+          { className: 'order-layout' },
+          h(
+            'div',
+            { className: 'order-form' },
+            h(
+              'div',
+              { className: 'builder-status-bar' },
+              h(
+                'div',
+                { className: 'builder-status-bar__top' },
+                h('strong', null, `Выбрано комплектующих: ${filledCount} из ${totalSlots}`),
+                h(
+                  'span',
+                  { className: 'text-muted', style: { fontSize: '13px', fontVariantNumeric: 'tabular-nums' } },
+                  analysis.systemTdp > 0
+                    ? `Расчётный TDP: ~${analysis.systemTdp} Вт • БП от ${analysis.recommendedPsu} Вт`
+                    : 'Выберите комплектующие ниже'
+                )
+              ),
+              h(
+                'div',
+                { className: 'builder-progress', 'aria-hidden': 'true' },
+                h('div', { className: 'builder-progress__fill', style: { width: `${progressPct}%` } })
+              )
+            ),
+            analysis.socketConflict
+              ? h(
+                  'div',
+                  { className: 'alert-box alert-box--danger', role: 'alert' },
+                  h(
+                    'div',
+                    { className: 'builder-conflict-row' },
+                    h(
+                      'span',
+                      null,
+                      `Несовместимость сокетов: процессор (${analysis.cpu.socket}) не подходит к материнской плате (${analysis.mobo.socket}).`
+                    ),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'button button--secondary button--sm',
+                        onClick: fixSocketMismatch,
+                      },
+                      `Подобрать плату ${analysis.cpu.socket}`
+                    )
+                  )
+                )
+              : analysis.cpu && analysis.mobo
+              ? h(
+                  'div',
+                  { className: 'builder-compat builder-compat--ok' },
+                  `Совместимость подтверждена: процессор и материнская плата используют ${analysis.cpu.socket}.`,
+                  analysis.psu && !analysis.psuInsufficient
+                    ? ` Блок питания ${analysis.psu.psuWatts} Вт покрывает нагрузку с запасом.`
+                    : ''
+                )
+              : null,
+            analysis.psuInsufficient
+              ? h(
+                  'div',
+                  { className: 'alert-box alert-box--warning', role: 'alert' },
+                  `Мощности выбранного БП (${analysis.psu.psuWatts} Вт) недостаточно. Рекомендуется от ${analysis.recommendedPsu} Вт.`
+                )
+              : null,
+            h(
+              'fieldset',
+              { className: 'order-form__fieldset' },
+              h('legend', { className: 'order-form__legend' }, '1. Комплектующие системного блока'),
+              h(
+                'div',
+                { className: 'builder-slots' },
+                store.BUILDER_SLOTS.map((slot) => {
+                  const slotProducts = slot.productIds
+                    .map((id) => store.PRODUCTS.find((p) => p.id === id))
+                    .filter(Boolean);
+                  const chosenId = build[slot.id] || '';
+                  const chosen = chosenId ? store.PRODUCTS.find((p) => p.id === Number(chosenId)) : null;
+                  const isConflictSlot =
+                    analysis.socketConflict && (slot.id === 'cpu' || slot.id === 'mobo');
+                  const isFav = chosen ? favorites.includes(chosen.id) : false;
+
+                  return h(
+                    'div',
+                    {
+                      key: slot.id,
+                      className: [
+                        'builder-slot',
+                        chosen ? 'builder-slot--selected' : '',
+                        isConflictSlot ? 'builder-slot--conflict' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' '),
+                    },
+                    h(
+                      'div',
+                      { className: 'builder-slot__head' },
+                      h(
+                        'label',
+                        { className: 'builder-slot__title', htmlFor: `slot-${slot.id}` },
+                        slot.title,
+                        slot.required
+                          ? h('span', { className: 'builder-slot__req' }, 'Основной')
+                          : h('span', { className: 'builder-slot__opt' }, 'Опционально')
+                      ),
+                      chosen
+                        ? h(
+                            'span',
+                            { className: 'builder-slot__price' },
+                            store.formatPrice(chosen.price)
+                          )
+                        : h('span', { className: 'text-muted', style: { fontSize: '13px' } }, 'Не выбрано')
+                    ),
+                    h(
+                      'div',
+                      { className: 'builder-slot__body' },
+                      chosen
+                        ? h('img', {
+                            className: 'builder-slot__thumb',
+                            src: chosen.image,
+                            alt: chosen.name,
+                            width: 64,
+                            height: 48,
+                          })
+                        : null,
+                      h(
+                        'div',
+                        { className: 'builder-slot__control' },
+                        h(
+                          'select',
+                          {
+                            className: 'order-form__select',
+                            id: `slot-${slot.id}`,
+                            value: chosenId,
+                            onChange: (e) => setSlot(slot.id, e.target.value),
+                          },
+                          h('option', { value: '' }, '— Не выбрано —'),
+                          slotProducts.map((p) => {
+                            let compatNote = '';
+                            if (slot.id === 'mobo' && analysis.cpu && p.socket && p.socket !== analysis.cpu.socket) {
+                              compatNote = ' [другой сокет]';
+                            } else if (slot.id === 'cpu' && analysis.mobo && p.socket && p.socket !== analysis.mobo.socket) {
+                              compatNote = ' [другой сокет]';
+                            }
+                            const stockNote = p.available ? '' : ' (нет в наличии)';
+                            return h(
+                              'option',
+                              { key: p.id, value: p.id, disabled: !p.available },
+                              `${p.name} — ${store.formatPrice(p.price)}${compatNote}${stockNote}`
+                            );
+                          })
+                        ),
+                        chosen
+                          ? h(
+                              'div',
+                              { className: 'builder-slot__meta' },
+                              h(
+                                'span',
+                                { className: 'text-muted' },
+                                [
+                                  chosen.socket ? `Сокет ${chosen.socket}` : null,
+                                  chosen.psuWatts ? `Мощность ${chosen.psuWatts} Вт` : chosen.tdp ? `TDP ${chosen.tdp} Вт` : null,
+                                  `Гарантия ${chosen.warranty}`,
+                                ]
+                                  .filter(Boolean)
+                                  .join(' • ')
+                              ),
+                              h(
+                                'div',
+                                { className: 'builder-slot__links' },
+                                h('a', { href: `product.html?id=${chosen.id}`, className: 'builder-slot__link' }, 'Подробнее'),
+                                h(
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    className: 'builder-slot__link-btn',
+                                    onClick: () => store.toggleFavorite(chosen.id),
+                                  },
+                                  isFav ? 'В избранном' : 'В избранное'
+                                ),
+                                h(
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    className: 'builder-slot__link-btn',
+                                    onClick: () => setSlot(slot.id, ''),
+                                  },
+                                  'Убрать'
+                                )
+                              )
+                            )
+                          : null
+                      )
+                    )
+                  );
+                })
+              )
+            ),
+            h(
+              'fieldset',
+              { className: 'order-form__fieldset' },
+              h('legend', { className: 'order-form__legend' }, '2. Услуги сборки и получение'),
+              h(
+                'div',
+                { className: 'addons-list' },
+                store.BUILDER_ADDONS.map((addon) =>
+                  h(
+                    'label',
+                    { key: addon.id, className: 'addon-option' },
+                    h(
+                      'span',
+                      { className: 'addon-option__left' },
+                      h('input', {
+                        type: 'checkbox',
+                        checked: selectedAddons.includes(addon.id),
+                        onChange: () => toggleAddon(addon.id),
+                      }),
+                      h(
+                        'span',
+                        null,
+                        h('strong', { className: 'addon-option__title' }, addon.title),
+                        h('small', { className: 'addon-option__desc' }, addon.desc)
+                      )
+                    ),
+                    h('span', { className: 'addon-option__price' }, `+${store.formatPrice(addon.price)}`)
+                  )
+                )
+              ),
+              h(
+                'div',
+                { className: 'order-form__field' },
+                h('label', { className: 'order-form__label', htmlFor: 'bld-delivery' }, 'Способ получения'),
+                h(
+                  'select',
+                  {
+                    className: 'order-form__select',
+                    id: 'bld-delivery',
+                    value: delivery,
+                    onChange: (e) => setDelivery(e.target.value),
+                  },
+                  h('option', { value: 'pickup' }, 'Самовывоз (пр-т Вернадского, 78 — 0 руб.)'),
+                  h('option', { value: 'courier' }, 'Курьер по Москве (от 30 000 ₽ — 0 руб.)'),
+                  h('option', { value: 'express' }, 'Экспресс-доставка за 2 часа (+890 руб.)')
+                )
+              )
+            ),
+            h(
+              'fieldset',
+              { className: 'order-form__fieldset' },
+              h('legend', { className: 'order-form__legend' }, '3. Бонусы CoreClub'),
+              h(
+                'div',
+                { className: 'order-form__field order-form__field--checkbox' },
+                h(
+                  'label',
+                  { className: 'order-form__label', htmlFor: 'bld-use-bonuses' },
+                  h('input', {
+                    id: 'bld-use-bonuses',
+                    type: 'checkbox',
+                    disabled: analysis.maxRedeemable <= 0,
+                    checked: useBonuses && analysis.maxRedeemable > 0,
+                    onChange: (e) => {
+                      const checked = e.target.checked;
+                      setUseBonuses(checked);
+                      if (checked) setBonusInput(analysis.maxRedeemable);
+                    },
+                  }),
+                  h(
+                    'span',
+                    null,
+                    analysis.maxRedeemable > 0
+                      ? `Списать бонусы CoreClub (на счёте ${availableBalance.toLocaleString('ru-RU')} Б, доступно до ${analysis.maxRedeemable.toLocaleString('ru-RU')} Б)`
+                      : 'Выберите комплектующие или накопите баллы для списания'
+                  )
+                )
+              ),
+              useBonuses && analysis.maxRedeemable > 0
+                ? h(
+                    'div',
+                    { className: 'order-form__field' },
+                    h('label', { className: 'order-form__label', htmlFor: 'bld-bonus-amount' }, 'Сколько бонусов списать (1 Б = 1 руб., до 20% сборки)'),
+                    h(
+                      'div',
+                      { className: 'bonus-slider-row' },
+                      h(
+                        'div',
+                        { className: 'bonus-slider-wrap' },
+                        h('input', {
+                          className: 'bonus-slider',
+                          id: 'bld-bonus-range',
+                          type: 'range',
+                          min: 0,
+                          max: analysis.maxRedeemable,
+                          step: 1,
+                          'aria-label': 'Выбор количества списываемых бонусов ползунком',
+                          value: Math.min(bonusInput, analysis.maxRedeemable),
+                          onChange: (e) =>
+                            setBonusInput(
+                              Math.max(0, Math.min(analysis.maxRedeemable, Number(e.target.value) || 0))
+                            ),
+                        }),
+                        h(
+                          'div',
+                          { className: 'bonus-slider__scale' },
+                          h('span', null, '0 Б'),
+                          h('span', null, `${analysis.maxRedeemable.toLocaleString('ru-RU')} Б`)
+                        )
+                      ),
+                      h('input', {
+                        className: 'order-form__input',
+                        id: 'bld-bonus-amount',
+                        type: 'number',
+                        min: 0,
+                        max: analysis.maxRedeemable,
+                        value: Math.min(bonusInput, analysis.maxRedeemable),
+                        onChange: (e) =>
+                          setBonusInput(
+                            Math.max(0, Math.min(analysis.maxRedeemable, Number(e.target.value) || 0))
+                          ),
+                      })
+                    )
+                  )
+                : null
+            ),
+            h(
+              'fieldset',
+              { className: 'order-form__fieldset' },
+              h('legend', { className: 'order-form__legend' }, '4. Контакты получателя'),
+              h(
+                'div',
+                { className: 'order-form__row' },
+                h(
+                  'div',
+                  { className: 'order-form__field' },
+                  h('label', { className: 'order-form__label', htmlFor: 'bld-name' }, 'Имя и фамилия *'),
+                  h('input', {
+                    className: 'order-form__input',
+                    id: 'bld-name',
+                    type: 'text',
+                    minLength: 2,
+                    required: true,
+                    value: name,
+                    onChange: (e) => setName(e.target.value),
+                  })
+                ),
+                h(
+                  'div',
+                  { className: 'order-form__field' },
+                  h('label', { className: 'order-form__label', htmlFor: 'bld-phone' }, 'Телефон *'),
+                  h('input', {
+                    className: 'order-form__input',
+                    id: 'bld-phone',
+                    type: 'tel',
+                    required: true,
+                    placeholder: '+7 (900) 000-00-00',
+                    value: phone,
+                    onChange: (e) => setPhone(e.target.value),
+                  })
+                )
+              ),
+              h(
+                'div',
+                { className: 'order-form__field' },
+                h('label', { className: 'order-form__label', htmlFor: 'bld-email' }, 'E-mail для электронного чека *'),
+                h('input', {
+                  className: 'order-form__input',
+                  id: 'bld-email',
+                  type: 'email',
+                  required: true,
+                  value: email,
+                  onChange: (e) => setEmail(e.target.value),
+                })
+              ),
+              h(
+                'div',
+                { className: 'order-form__field' },
+                h('label', { className: 'order-form__label', htmlFor: 'bld-comment' }, 'Пожелания к сборке'),
+                h('textarea', {
+                  className: 'order-form__textarea',
+                  id: 'bld-comment',
+                  rows: 2,
+                  placeholder: 'Например: установить тихую кривую вентиляторов или сохранить коробки...',
+                  value: comment,
+                  onChange: (e) => setComment(e.target.value),
+                })
+              ),
+              h(
+                'div',
+                { className: 'order-form__field order-form__field--checkbox' },
+                h(
+                  'label',
+                  { className: 'order-form__label', htmlFor: 'bld-agree' },
+                  h('input', {
+                    id: 'bld-agree',
+                    type: 'checkbox',
+                    required: true,
+                    checked: agreed,
+                    onChange: (e) => setAgreed(e.target.checked),
+                  }),
+                  h('span', null, 'Согласен с условиями официальной гарантии и обработкой персональных данных *')
+                )
+              )
+            )
+          ),
+          h(
+            'aside',
+            { className: 'order-summary order-summary--sticky' },
+            h('h2', { className: 'order-summary__title' }, 'Сводка сборки'),
+            analysis.selectedItems.length === 0
+              ? h('p', { className: 'text-muted', style: { fontSize: '14px' } }, 'Выберите хотя бы одно комплектующее или примените готовый пресет.')
+              : h(
+                  'ul',
+                  { className: 'order-summary__list' },
+                  analysis.selectedItems.map(({ slot, product }) =>
+                    h(
+                      'li',
+                      { key: slot.id, className: 'order-summary__item' },
+                      h('span', { className: 'order-summary__part-name' }, `${slot.title}: ${product.sku}`),
+                      h('strong', null, store.formatPrice(product.price))
+                    )
+                  ),
+                  h(
+                    'li',
+                    { className: 'order-summary__item' },
+                    h('span', null, 'Услуги:'),
+                    h('strong', null, analysis.addonsSum > 0 ? `+${store.formatPrice(analysis.addonsSum)}` : 'Не выбрано')
+                  ),
+                  h(
+                    'li',
+                    { className: 'order-summary__item' },
+                    h('span', null, 'Доставка:'),
+                    h('strong', null, analysis.deliveryPrice === 0 ? 'Бесплатно' : `+${store.formatPrice(analysis.deliveryPrice)}`)
+                  ),
+                  analysis.bonusesUsed > 0
+                    ? h(
+                        'li',
+                        { className: 'order-summary__item' },
+                        h('span', null, 'Списание бонусов:'),
+                        h('strong', { style: { color: 'var(--color-success)' } }, `−${store.formatPrice(analysis.bonusesUsed)}`)
+                      )
+                    : null,
+                  h(
+                    'li',
+                    { className: 'order-summary__item' },
+                    h('span', null, 'Начислим бонусов (1%):'),
+                    h('strong', { style: { color: 'var(--color-primary-light)' } }, `+${analysis.bonusCashback} Б`)
+                  )
+                ),
+            analysis.missingRequired.length > 0 && analysis.selectedItems.length > 0
+              ? h(
+                  'p',
+                  { className: 'text-muted', style: { fontSize: '12px', margin: '0 0 12px' } },
+                  `Для полной сборки не выбраны: ${analysis.missingRequired.join(', ')}. Можно оформить и частичный комплект.`
+                )
+              : null,
+            h(
+              'div',
+              { className: 'order-summary__total' },
+              h('span', null, 'Итого:'),
+              h('span', null, store.formatPrice(analysis.finalTotal))
+            ),
+            h(
+              'div',
+              { className: 'order-form__actions' },
+              h(
+                'button',
+                {
+                  className: 'button button--primary button--lg',
+                  style: { flex: 1 },
+                  type: 'submit',
+                  disabled: analysis.selectedItems.length === 0 || analysis.socketConflict,
+                },
+                'Оформить сборку'
+              )
+            )
+          )
+        )
+      )
+    );
+  }
+
   const mount = (elementId, Component) => {
     const container = document.getElementById(elementId);
     if (container) {
@@ -1394,4 +2218,6 @@
   mount('react-catalog-root', CatalogApp);
   mount('react-account-root', AccountApp);
   mount('react-order-root', OrderFormApp);
+  mount('react-favorites-root', FavoritesApp);
+  mount('react-configurator-root', ConfiguratorApp);
 })();

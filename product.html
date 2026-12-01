@@ -17,7 +17,8 @@
 <body class="page">
   <header class="site-header">
     <div class="site-header__inner">
-      <a class="site-header__logo" href="index.html">
+      <div class="site-header__top">
+        <a class="site-header__logo" href="index.html">
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 24 24">
             <rect x="4" y="4" width="16" height="16" rx="2"></rect>
@@ -35,16 +36,25 @@
         <span>CoreMirea</span>
       </a>
 
-      <nav class="site-nav" aria-label="Основная навигация">
+        <button class="nav-toggle" type="button" id="nav-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Открыть меню навигации">
+          <span class="nav-toggle__line"></span>
+          <span class="nav-toggle__line"></span>
+          <span class="nav-toggle__line"></span>
+        </button>
+      </div>
+
+      <nav class="site-nav" id="site-nav" aria-label="Основная навигация">
         <ul class="site-nav__list">
           <li class="site-nav__item"><a class="site-nav__link" href="index.html">Главная</a></li>
           <li class="site-nav__item"><a class="site-nav__link site-nav__link--active" href="catalog.html">Каталог</a></li>
+          <li class="site-nav__item"><a class="site-nav__link" href="configurator.html">Конфигуратор</a></li>
           <li class="site-nav__item"><a class="site-nav__link" href="about.html">О магазине</a></li>
           <li class="site-nav__item"><a class="site-nav__link" href="contacts.html">Контакты</a></li>
         </ul>
       </nav>
 
       <div class="site-header__actions" id="react-header-actions">
+        <a class="header-action-link" href="favorites.html">Избранное</a>
         <a class="header-action-link" href="account.html">Кабинет</a>
         <button class="button button--primary button--sm js-quick-order" type="button" data-product-id="1">Быстрый заказ</button>
       </div>
@@ -95,6 +105,13 @@
           <a class="button button--secondary" id="product-config-link" href="order.html?id=1">
             Оформить с доставкой
           </a>
+          <a class="button button--secondary" id="product-builder-link" href="configurator.html?add=1">
+            В конфигуратор ПК
+          </a>
+          <button class="button button--secondary button--favorite js-favorite-toggle" type="button" id="product-favorite-btn" data-product-id="1" aria-pressed="false">
+            <svg class="icon-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+            <span class="js-favorite-label">В избранное</span>
+          </button>
         </div>
       </div>
     </section>
@@ -231,6 +248,23 @@
                   <rect x="3" y="14" width="7" height="7"></rect>
                 </svg>
                 <span>Каталог</span>
+              </a>
+            </li>
+            <li class="site-footer__item">
+              <a class="site-footer__link" href="configurator.html">
+                <svg class="site-footer__icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+                  <rect x="9" y="9" width="6" height="6"></rect>
+                </svg>
+                <span>Конфигуратор ПК</span>
+              </a>
+            </li>
+            <li class="site-footer__item">
+              <a class="site-footer__link" href="favorites.html">
+                <svg class="site-footer__icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+                </svg>
+                <span>Избранное</span>
               </a>
             </li>
             <li class="site-footer__item">

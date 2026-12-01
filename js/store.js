@@ -7,6 +7,8 @@
     THEME: 'coremirea-theme',
     PROFILE: 'coremirea-profile',
     ORDERS: 'coremirea-orders',
+    FAVORITES: 'coremirea-favorites',
+    BUILD: 'coremirea-pc-build',
   };
 
   const PRODUCTS = [
@@ -271,6 +273,7 @@
       categoryTitle: 'Охлаждение, БП и корпуса',
       socket: null,
       tdp: 0,
+      psuWatts: 850,
       price: 12990,
       oldPrice: null,
       badge: 'Хит',
@@ -366,6 +369,38 @@
       title: 'Усиленная антистатическая упаковка для доставки',
       desc: 'Дополнительная амортизирующая защита коробки при курьерской доставке',
       price: 490,
+    },
+  ];
+
+  const BUILDER_SLOTS = [
+    { id: 'cpu', title: 'Процессор (CPU)', required: true, productIds: [2, 6] },
+    { id: 'mobo', title: 'Материнская плата', required: true, productIds: [7, 8] },
+    { id: 'gpu', title: 'Видеокарта (GPU)', required: false, productIds: [1, 5, 12] },
+    { id: 'ram', title: 'Оперативная память (DDR5)', required: true, productIds: [3] },
+    { id: 'ssd', title: 'Накопитель SSD NVMe', required: true, productIds: [4] },
+    { id: 'cooler', title: 'Охлаждение процессора', required: true, productIds: [9] },
+    { id: 'psu', title: 'Блок питания (PSU)', required: true, productIds: [10] },
+    { id: 'case', title: 'Корпус ПК', required: true, productIds: [11] },
+  ];
+
+  const BUILDER_ADDONS = [
+    {
+      id: 'pc_assembly',
+      title: 'Профессиональная сборка и кабель-менеджмент',
+      desc: 'Аккуратная сборка ПК в корпусе, укладка кабелей и проверка всех разъёмов',
+      price: 2990,
+    },
+    {
+      id: 'bios_stress',
+      title: 'Настройка BIOS, EXPO/XMP и стресс-тест 1 час',
+      desc: 'Обновление BIOS, активация профилей памяти и проверка стабильности под нагрузкой',
+      price: 1490,
+    },
+    {
+      id: 'warranty_plus',
+      title: 'Расширенная гарантия +1 год на сборку',
+      desc: 'Дополнительный год сервисного обслуживания и приоритетная диагностика',
+      price: 2490,
     },
   ];
 
@@ -514,11 +549,54 @@
   const getProductByName = (name) =>
     PRODUCTS.find((p) => p.name === name) || PRODUCTS[0];
 
+  const getSlotForProductId = (productId) => {
+    const id = Number(productId);
+    const slot = BUILDER_SLOTS.find((s) => s.productIds.includes(id));
+    return slot ? slot.id : null;
+  };
+
+  const getFavorites = () => {
+    const stored = safeReadJson(STORAGE_KEYS.FAVORITES, []);
+    if (!Array.isArray(stored)) return [];
+    const validIds = new Set(PRODUCTS.map((p) => p.id));
+    return stored.map(Number).filter((id) => validIds.has(id));
+  };
+
+  const isFavorite = (productId) => getFavorites().includes(Number(productId));
+
+  const toggleFavorite = (productId) => {
+    const id = Number(productId);
+    if (!PRODUCTS.some((p) => p.id === id)) return getFavorites();
+    const current = getFavorites();
+    const next = current.includes(id) ? current.filter((item) => item !== id) : [...current, id];
+    safeWriteJson(STORAGE_KEYS.FAVORITES, next);
+    emitChange({ type: 'favorites', favorites: next });
+    return next;
+  };
+
+  const clearFavorites = () => {
+    safeWriteJson(STORAGE_KEYS.FAVORITES, []);
+    emitChange({ type: 'favorites', favorites: [] });
+    return [];
+  };
+
+  const getSavedBuild = () => {
+    const stored = safeReadJson(STORAGE_KEYS.BUILD, null);
+    return stored && typeof stored === 'object' ? stored : null;
+  };
+
+  const saveBuild = (buildObj) => {
+    safeWriteJson(STORAGE_KEYS.BUILD, buildObj);
+    emitChange({ type: 'build', build: buildObj });
+  };
+
   setTheme(getTheme());
 
   window.ElectroStore = {
     PRODUCTS,
     ADDONS,
+    BUILDER_SLOTS,
+    BUILDER_ADDONS,
     BONUS_RATE,
     MAX_BONUS_SHARE,
     formatPrice,
@@ -532,5 +610,12 @@
     addOrder,
     getProductById,
     getProductByName,
+    getSlotForProductId,
+    getFavorites,
+    isFavorite,
+    toggleFavorite,
+    clearFavorites,
+    getSavedBuild,
+    saveBuild,
   };
 })();

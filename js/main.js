@@ -6,6 +6,73 @@
   const store = window.ElectroStore;
   if (!store) return;
 
+  // 0. Мобильное меню-бургер в шапке
+  const siteHeader = document.querySelector('.site-header');
+  const navToggle = document.getElementById('nav-toggle');
+  const siteNav = document.getElementById('site-nav');
+
+  if (siteHeader && navToggle && siteNav) {
+    const setMenuOpen = (open) => {
+      siteHeader.classList.toggle('site-header--nav-open', open);
+      navToggle.setAttribute('aria-expanded', String(open));
+      navToggle.setAttribute('aria-label', open ? 'Закрыть меню навигации' : 'Открыть меню навигации');
+    };
+
+    navToggle.addEventListener('click', () => {
+      const isOpen = siteHeader.classList.contains('site-header--nav-open');
+      setMenuOpen(!isOpen);
+    });
+
+    siteNav.addEventListener('click', (event) => {
+      if (event.target.closest('a')) setMenuOpen(false);
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && siteHeader.classList.contains('site-header--nav-open')) {
+        setMenuOpen(false);
+        navToggle.focus();
+      }
+    });
+
+    window.addEventListener(
+      'resize',
+      () => {
+        if (window.innerWidth >= 960 && siteHeader.classList.contains('site-header--nav-open')) {
+          setMenuOpen(false);
+        }
+      },
+      { passive: true }
+    );
+  }
+
+  // 0.5. Синхронизация кнопок «Избранное» на статических карточках и странице товара
+  const syncFavoriteButtons = () => {
+    const buttons = document.querySelectorAll('.js-favorite-toggle[data-product-id]');
+    buttons.forEach((btn) => {
+      const id = Number(btn.dataset.productId);
+      const active = store.isFavorite(id);
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+      const label = active ? 'Удалить из избранного' : 'Добавить в избранное';
+      btn.setAttribute('aria-label', label);
+      btn.setAttribute('title', label);
+      const textEl = btn.querySelector('.js-favorite-label');
+      if (textEl) {
+        textEl.textContent = active ? 'В избранном' : 'В избранное';
+      }
+    });
+  };
+
+  document.addEventListener('click', (event) => {
+    const favBtn = event.target.closest('.js-favorite-toggle[data-product-id]');
+    if (!favBtn) return;
+    event.preventDefault();
+    store.toggleFavorite(Number(favBtn.dataset.productId));
+  });
+
+  window.addEventListener('electrostore:change', syncFavoriteButtons);
+  syncFavoriteButtons();
+
   // 1. Плавный возврат «Наверх» и блокировка прокрутки фона для <dialog>
   const scrollTopButton = document.getElementById('scroll-top');
   let pageScrollPosition = 0;

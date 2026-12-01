@@ -12,7 +12,7 @@
   const productId = Number(new URLSearchParams(window.location.search).get('id')) || 1;
   const product = store.getProductById(productId);
 
-  document.title = `${product.name} — ElectroMirea`;
+  document.title = `${product.name} — CoreMirea`;
 
   const breadcrumbEl = document.getElementById('product-breadcrumb');
   const titleEl = document.getElementById('product-title');
@@ -26,6 +26,8 @@
   const priceEl = document.getElementById('product-price');
   const quickBtn = document.getElementById('product-quick-order');
   const configLink = document.getElementById('product-config-link');
+  const builderLink = document.getElementById('product-builder-link');
+  const favBtn = document.getElementById('product-favorite-btn');
   const specsTbody = document.getElementById('product-specs-tbody');
 
   if (breadcrumbEl) breadcrumbEl.textContent = product.name;
@@ -71,6 +73,24 @@
 
   if (configLink) {
     configLink.href = `order.html?id=${product.id}`;
+  }
+
+  if (builderLink) {
+    if (product.available) {
+      builderLink.href = `configurator.html?add=${product.id}`;
+      builderLink.hidden = false;
+    } else {
+      builderLink.hidden = true;
+    }
+  }
+
+  if (favBtn) {
+    favBtn.dataset.productId = String(product.id);
+    const active = store.isFavorite(product.id);
+    favBtn.classList.toggle('is-active', active);
+    favBtn.setAttribute('aria-pressed', String(active));
+    const textEl = favBtn.querySelector('.js-favorite-label');
+    if (textEl) textEl.textContent = active ? 'В избранном' : 'В избранное';
   }
 
   if (specsTbody) {
