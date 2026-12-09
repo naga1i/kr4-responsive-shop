@@ -96,8 +96,8 @@ func GetProductSummary(p Product) string {
 	return fmt.Sprintf("%s [%s] — %s%s • %s", p.Name, p.SKU, FormatPrice(p.Price), discountPart, GetProductStatus(p))
 }
 
-func main() {
-	sampleProducts := []Product{
+func SampleProducts() []Product {
+	return []Product{
 		{
 			ID:        1,
 			SKU:       "PC-4070S",
@@ -125,15 +125,5 @@ func main() {
 			Badge:     "",
 			Available: false,
 		},
-	}
-
-	fmt.Println("=== CoreMirea — проверка Go-функций (цена, скидка, статус, описание) ===")
-	for _, item := range sampleProducts {
-		discount := CalculateDiscount(item.Price, item.OldPrice)
-		fmt.Printf("\n[%s]\n", item.SKU)
-		fmt.Printf("  Цена:     %s\n", FormatPrice(item.Price))
-		fmt.Printf("  Скидка:   %d%% (−%s), итог: %s\n", discount.Percent, FormatPrice(discount.Amount), FormatPrice(discount.FinalPrice))
-		fmt.Printf("  Статус:   %s\n", GetProductStatus(item))
-		fmt.Printf("  Описание: %s\n", GetProductSummary(item))
 	}
 }

@@ -111,20 +111,32 @@
   window.addEventListener('electrostore:change', syncStaticButtons);
   syncStaticButtons();
 
-  // 0.6. Вывод результатов работы базовых JS-функций в консоль браузера
-  const sampleProducts = [store.PRODUCTS[0], store.PRODUCTS[4], store.PRODUCTS[11]].filter(Boolean);
-  console.groupCollapsed('CoreMirea — проверка JS-функций (цена, скидка, статус, описание)');
-  sampleProducts.forEach((item) => {
-    const discount = store.calculateDiscount(item.price, item.oldPrice || 0);
-    console.log({
-      sku: item.sku,
-      formattedPrice: store.formatPrice(item.price),
-      discount,
-      status: store.getProductStatus(item),
-      summary: store.getProductSummary(item),
-    });
-  });
-  console.groupEnd();
+  // 0.6. Запуск Go-функций ценообразования и статуса через WebAssembly (go/pricing.go -> js/pricing.wasm)
+  if (typeof window.Go === 'function' && typeof WebAssembly !== 'undefined') {
+    const goRuntime = new window.Go();
+    const runGoWasm = async () => {
+      try {
+        let result;
+        if (WebAssembly.instantiateStreaming) {
+          try {
+            result = await WebAssembly.instantiateStreaming(fetch('js/pricing.wasm'), goRuntime.importObject);
+          } catch {
+            const resp = await fetch('js/pricing.wasm');
+            const bytes = await resp.arrayBuffer();
+            result = await WebAssembly.instantiate(bytes, goRuntime.importObject);
+          }
+        } else {
+          const resp = await fetch('js/pricing.wasm');
+          const bytes = await resp.arrayBuffer();
+          result = await WebAssembly.instantiate(bytes, goRuntime.importObject);
+        }
+        goRuntime.run(result.instance);
+      } catch (err) {
+        console.warn('Go WebAssembly недоступен (откройте сайт по HTTP/HTTPS или на GitHub Pages):', err);
+      }
+    };
+    runGoWasm();
+  }
 
   // 1. Плавный возврат «Наверх» и блокировка прокрутки фона для <dialog>
   const scrollTopButton = document.getElementById('scroll-top');
