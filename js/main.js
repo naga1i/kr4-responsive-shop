@@ -46,9 +46,8 @@
   }
 
   // 0.5. Синхронизация кнопок «Избранное» на статических карточках и странице товара
-  const syncFavoriteButtons = () => {
-    const buttons = document.querySelectorAll('.js-favorite-toggle[data-product-id]');
-    buttons.forEach((btn) => {
+  const syncStaticButtons = () => {
+    document.querySelectorAll('.js-favorite-toggle[data-product-id]').forEach((btn) => {
       const id = Number(btn.dataset.productId);
       const active = store.isFavorite(id);
       btn.classList.toggle('is-active', active);
@@ -57,21 +56,60 @@
       btn.setAttribute('aria-label', label);
       btn.setAttribute('title', label);
       const textEl = btn.querySelector('.js-favorite-label');
-      if (textEl) {
-        textEl.textContent = active ? 'В избранном' : 'В избранное';
-      }
+      if (textEl) textEl.textContent = active ? 'В избранном' : 'В избранное';
+    });
+
+    document.querySelectorAll('.js-compare-toggle[data-product-id]').forEach((btn) => {
+      const id = Number(btn.dataset.productId);
+      const active = store.isCompared(id);
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+      const label = active ? 'Убрать из сравнения' : 'Добавить к сравнению';
+      btn.setAttribute('aria-label', label);
+      btn.setAttribute('title', label);
+      const textEl = btn.querySelector('.js-compare-label');
+      if (textEl) textEl.textContent = active ? 'В сравнении' : 'Сравнить';
+    });
+
+    const cart = store.getCart();
+    document.querySelectorAll('.js-add-cart[data-product-id]').forEach((btn) => {
+      if (btn.disabled) return;
+      const id = Number(btn.dataset.productId);
+      const entry = cart.find((item) => item.productId === id);
+      btn.textContent = entry ? `В корзине (${entry.qty})` : 'В корзину';
     });
   };
 
   document.addEventListener('click', (event) => {
     const favBtn = event.target.closest('.js-favorite-toggle[data-product-id]');
-    if (!favBtn) return;
-    event.preventDefault();
-    store.toggleFavorite(Number(favBtn.dataset.productId));
+    if (favBtn) {
+      event.preventDefault();
+      store.toggleFavorite(Number(favBtn.dataset.productId));
+      return;
+    }
+
+    const cmpBtn = event.target.closest('.js-compare-toggle[data-product-id]');
+    if (cmpBtn) {
+      event.preventDefault();
+      store.toggleCompare(Number(cmpBtn.dataset.productId));
+      return;
+    }
+
+    const cartBtn = event.target.closest('.js-add-cart[data-product-id]');
+    if (cartBtn && !cartBtn.disabled) {
+      event.preventDefault();
+      const id = Number(cartBtn.dataset.productId);
+      const exists = store.getCart().some((item) => item.productId === id);
+      if (exists && window.openCartDrawer) {
+        window.openCartDrawer();
+      } else {
+        store.addToCart(id, 1);
+      }
+    }
   });
 
-  window.addEventListener('electrostore:change', syncFavoriteButtons);
-  syncFavoriteButtons();
+  window.addEventListener('electrostore:change', syncStaticButtons);
+  syncStaticButtons();
 
   // 0.6. Вывод результатов работы базовых JS-функций в консоль браузера
   const sampleProducts = [store.PRODUCTS[0], store.PRODUCTS[4], store.PRODUCTS[11]].filter(Boolean);
@@ -143,6 +181,84 @@
 
     reviewsList.addEventListener('scroll', updateReviewButtons, { passive: true });
     window.addEventListener('resize', updateReviewButtons, { passive: true });
+
+    // Подгрузка пользовательских отзывов и форма добавления нового отзыва
+    const buildReviewCard = (rev) => {
+      const article = document.createElement('article');
+      article.className = 'review-card';
+
+      const top = document.createElement('div');
+      top.className = 'review-card__top';
+
+      const authorEl = document.createElement('span');
+      authorEl.className = 'review-card__author';
+      authorEl.textContent = rev.author;
+
+      const ratingEl = document.createElement('span');
+      ratingEl.className = 'review-card__rating';
+      ratingEl.setAttribute('aria-label', `Оценка ${rev.rating} из 5`);
+      ratingEl.textContent = `${'★'.repeat(rev.rating)}${'☆'.repeat(5 - rev.rating)} ${rev.rating.toFixed(1)}`;
+
+      top.appendChild(authorEl);
+      top.appendChild(ratingEl);
+
+      const meta = document.createElement('p');
+      meta.className = 'review-card__meta';
+      meta.textContent = `Покупка: ${rev.productName} • ${rev.date}`;
+
+      const text = document.createElement('p');
+      text.className = 'review-card__text';
+      text.textContent = `«${rev.text}»`;
+
+      article.appendChild(top);
+      article.appendChild(meta);
+      article.appendChild(text);
+      return article;
+    };
+
+    const savedReviews = store.getUserReviews();
+    for (let i = savedReviews.length - 1; i >= 0; i -= 1) {
+      reviewsList.prepend(buildReviewCard(savedReviews[i]));
+    }
+
+    const reviewToggleBtn = document.getElementById('review-form-toggle');
+    const reviewForm = document.getElementById('review-form');
+    const reviewStatus = document.getElementById('review-form-status');
+
+    if (reviewToggleBtn && reviewForm) {
+      reviewToggleBtn.addEventListener('click', () => {
+        const nextHidden = !reviewForm.hidden;
+        reviewForm.hidden = nextHidden;
+        reviewToggleBtn.setAttribute('aria-expanded', String(!nextHidden));
+      });
+
+      reviewForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        if (!reviewForm.checkValidity()) {
+          reviewForm.reportValidity();
+          return;
+        }
+        const author = document.getElementById('review-author')?.value || '';
+        const productName = document.getElementById('review-product')?.value || '';
+        const rating = Number(document.getElementById('review-rating')?.value || 5);
+        const text = document.getElementById('review-text')?.value || '';
+
+        const created = store.addUserReview({ author, productName, rating, text });
+        if (created) {
+          reviewsList.prepend(buildReviewCard(created));
+          reviewsList.scrollTo({ left: 0, behavior: 'smooth' });
+          reviewForm.reset();
+          reviewForm.hidden = true;
+          reviewToggleBtn.setAttribute('aria-expanded', 'false');
+          if (reviewStatus) {
+            reviewStatus.textContent = 'Спасибо! Ваш отзыв добавлен в ленту.';
+            reviewStatus.hidden = false;
+          }
+          setTimeout(updateReviewButtons, 200);
+        }
+      });
+    }
+
     updateReviewButtons();
   }
 

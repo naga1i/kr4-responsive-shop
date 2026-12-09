@@ -28,8 +28,30 @@
       profile: store.getProfile(),
       orders: store.getOrders(),
       favorites: store.getFavorites(),
+      cart: store.getCart(),
+      cartCount: store.getCartCount(),
+      compare: store.getCompare(),
+      recent: store.getRecentlyViewed(),
     };
   }
+
+  const CartIcon = () =>
+    h(
+      'svg',
+      { viewBox: '0 0 24 24', 'aria-hidden': 'true' },
+      h('circle', { cx: '9', cy: '21', r: '1' }),
+      h('circle', { cx: '20', cy: '21', r: '1' }),
+      h('path', { d: 'M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6' })
+    );
+
+  const CompareIcon = () =>
+    h(
+      'svg',
+      { viewBox: '0 0 24 24', 'aria-hidden': 'true', className: 'icon-compare' },
+      h('line', { x1: '18', y1: '20', x2: '18', y2: '10' }),
+      h('line', { x1: '12', y1: '20', x2: '12', y2: '4' }),
+      h('line', { x1: '6', y1: '20', x2: '6', y2: '14' })
+    );
 
   const HeartIcon = ({ filled = false } = {}) =>
     h(
@@ -91,7 +113,7 @@
   // 1. Панель пользователя в шапке
   // ===============================
   function HeaderActionsWidget() {
-    const { theme, profile, favorites } = useElectroStore();
+    const { theme, profile, favorites, cartCount } = useElectroStore();
     const path = window.location.pathname;
     const isAccountPage = path.endsWith('account.html');
     const isFavoritesPage = path.endsWith('favorites.html');
@@ -102,6 +124,22 @@
     return h(
       React.Fragment,
       null,
+      h(
+        'button',
+        {
+          className: 'header-action-link header-cart-btn',
+          type: 'button',
+          id: 'header-cart-btn',
+          title: 'Корзина покупок',
+          'aria-label': `Корзина (${cartCount})`,
+          onClick: () => {
+            if (window.openCartDrawer) window.openCartDrawer();
+          },
+        },
+        h(CartIcon),
+        h('span', { className: 'header-action-link__label' }, 'Корзина'),
+        cartCount > 0 ? h('span', { className: 'header-action-link__badge' }, cartCount) : null
+      ),
       h(
         'a',
         {
@@ -125,17 +163,6 @@
         },
         h(UserIcon),
         h('span', { className: 'header-action-link__label' }, firstName)
-      ),
-      h(
-        'button',
-        {
-          className: 'button button--primary button--sm header-quick-btn',
-          type: 'button',
-          onClick: () => {
-            if (window.openQuickOrderModal) window.openQuickOrderModal(1);
-          },
-        },
-        'Быстрый заказ'
       ),
       h(
         'button',
@@ -319,8 +346,10 @@
   // 3. Карточка товара
   // ===============================
   function ProductCard({ product }) {
-    const { favorites } = useElectroStore();
+    const { favorites, compare, cart } = useElectroStore();
     const isFav = favorites.includes(product.id);
+    const isCmp = compare.includes(product.id);
+    const cartEntry = cart.find((item) => item.productId === product.id);
     const imgProps = product.responsiveBase
       ? {
           src: `${product.responsiveBase}-640.jpg`,
@@ -354,16 +383,32 @@
         }),
         product.badge ? h('span', { className: 'product-card__badge' }, product.badge) : null,
         h(
-          'button',
-          {
-            className: `product-card__fav${isFav ? ' is-active' : ''}`,
-            type: 'button',
-            'aria-pressed': String(isFav),
-            'aria-label': isFav ? 'Удалить из избранного' : 'Добавить в избранное',
-            title: isFav ? 'Удалить из избранного' : 'Добавить в избранное',
-            onClick: () => store.toggleFavorite(product.id),
-          },
-          h(HeartIcon, { filled: isFav })
+          'div',
+          { className: 'product-card__media-actions' },
+          h(
+            'button',
+            {
+              className: `product-card__fav${isFav ? ' is-active' : ''}`,
+              type: 'button',
+              'aria-pressed': String(isFav),
+              'aria-label': isFav ? 'Удалить из избранного' : 'Добавить в избранное',
+              title: isFav ? 'Удалить из избранного' : 'Добавить в избранное',
+              onClick: () => store.toggleFavorite(product.id),
+            },
+            h(HeartIcon, { filled: isFav })
+          ),
+          h(
+            'button',
+            {
+              className: `product-card__compare${isCmp ? ' is-active' : ''}`,
+              type: 'button',
+              'aria-pressed': String(isCmp),
+              'aria-label': isCmp ? 'Убрать из сравнения' : 'Добавить к сравнению',
+              title: isCmp ? 'Убрать из сравнения' : 'Сравнить (до 4 товаров)',
+              onClick: () => store.toggleCompare(product.id),
+            },
+            h(CompareIcon)
+          )
         )
       ),
       h(
@@ -397,13 +442,17 @@
           ? h(
               'button',
               {
-                className: 'button button--primary button--sm product-card__button',
+                className: `button ${cartEntry ? 'button--secondary' : 'button--primary'} button--sm product-card__button`,
                 type: 'button',
                 onClick: () => {
-                  if (window.openQuickOrderModal) window.openQuickOrderModal(product.id);
+                  if (cartEntry) {
+                    if (window.openCartDrawer) window.openCartDrawer();
+                  } else {
+                    store.addToCart(product.id, 1);
+                  }
                 },
               },
-              'Купить'
+              cartEntry ? `В корзине (${cartEntry.qty})` : 'В корзину'
             )
           : h(
               'button',
@@ -2206,6 +2255,648 @@
     );
   }
 
+  // ===============================
+  // 9. Выдвижная корзина покупок (доступна на всех страницах)
+  // ===============================
+  function CartDrawer() {
+    const { cart, profile } = useElectroStore();
+    const [isOpen, setIsOpen] = useState(false);
+    const [delivery, setDelivery] = useState('pickup');
+    const [useBonuses, setUseBonuses] = useState(false);
+    const [bonusInput, setBonusInput] = useState(0);
+    const [name, setName] = useState(profile.name || '');
+    const [phone, setPhone] = useState(profile.phone || '');
+    const [placedOrder, setPlacedOrder] = useState(null);
+
+    useEffect(() => {
+      window.openCartDrawer = () => {
+        setPlacedOrder(null);
+        setIsOpen(true);
+      };
+      const onKey = (e) => {
+        if (e.key === 'Escape') setIsOpen(false);
+      };
+      document.addEventListener('keydown', onKey);
+      return () => document.removeEventListener('keydown', onKey);
+    }, []);
+
+    const items = useMemo(
+      () =>
+        cart
+          .map((entry) => {
+            const product = store.PRODUCTS.find((p) => p.id === entry.productId);
+            return product ? { ...entry, product } : null;
+          })
+          .filter(Boolean),
+      [cart]
+    );
+
+    const availableBalance = Number(profile.bonusPoints) || 0;
+    const subtotal = items.reduce((sum, item) => sum + item.product.price * item.qty, 0);
+    const deliveryPrice =
+      items.length === 0 ? 0 : delivery === 'pickup' ? 0 : delivery === 'express' ? 890 : subtotal >= 30000 ? 0 : 490;
+    const maxRedeemable = Math.max(0, Math.min(availableBalance, Math.floor(subtotal * store.MAX_BONUS_SHARE)));
+    const bonusesUsed = useBonuses ? Math.max(0, Math.min(Number(bonusInput) || 0, maxRedeemable)) : 0;
+    const finalTotal = Math.max(0, subtotal + deliveryPrice - bonusesUsed);
+    const bonusCashback = items.length > 0 ? store.calcCashback(finalTotal) : 0;
+
+    if (!isOpen) return null;
+
+    const deliveryLabels = {
+      pickup: 'Самовывоз (пр-т Вернадского, 78)',
+      courier: 'Курьер по Москве',
+      express: 'Экспресс-доставка за 2 часа',
+    };
+
+    const handleCheckout = (e) => {
+      e.preventDefault();
+      if (items.length === 0) return;
+      if (!e.currentTarget.checkValidity()) {
+        e.currentTarget.reportValidity();
+        return;
+      }
+      const summaryName =
+        items.length === 1
+          ? items[0].qty > 1
+            ? `${items[0].product.name} × ${items[0].qty} шт.`
+            : items[0].product.name
+          : `Корзина (${items.reduce((s, i) => s + i.qty, 0)} шт.): ${items
+              .slice(0, 2)
+              .map((i) => i.product.sku)
+              .join(', ')}${items.length > 2 ? ` и ещё ${items.length - 2}` : ''}`;
+
+      const result = store.addOrder({
+        productName: summaryName,
+        addons: [],
+        delivery: deliveryLabels[delivery],
+        total: finalTotal,
+        bonusesUsed,
+      });
+      store.clearCart();
+      setUseBonuses(false);
+      setPlacedOrder(result);
+    };
+
+    return h(
+      'div',
+      {
+        className: 'drawer-backdrop',
+        role: 'presentation',
+        onClick: (e) => {
+          if (e.target === e.currentTarget) setIsOpen(false);
+        },
+      },
+      h(
+        'aside',
+        { className: 'cart-drawer', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Корзина покупок' },
+        h(
+          'div',
+          { className: 'cart-drawer__header' },
+          h('h2', { className: 'cart-drawer__title' }, `Корзина (${items.reduce((s, i) => s + i.qty, 0)})`),
+          h(
+            'button',
+            {
+              className: 'order-dialog__close',
+              style: { position: 'static' },
+              type: 'button',
+              'aria-label': 'Закрыть корзину',
+              onClick: () => setIsOpen(false),
+            },
+            '×'
+          )
+        ),
+        h(
+          'div',
+          { className: 'cart-drawer__body' },
+          placedOrder
+            ? h(
+                'div',
+                { className: 'alert-box alert-box--success', role: 'status' },
+                h('strong', null, `Заказ #${placedOrder.order.orderNumber} оформлен! `),
+                placedOrder.bonusesUsed > 0 ? `Списано ${placedOrder.bonusesUsed} Б. ` : '',
+                `Начислено +${placedOrder.bonusEarned} Б (1%). Подробности в `,
+                h('a', { href: 'account.html' }, 'Личном кабинете'),
+                '.'
+              )
+            : null,
+          items.length === 0
+            ? h(
+                'div',
+                { className: 'empty-state', style: { padding: '28px 16px' } },
+                h('p', { style: { margin: '0 0 12px', fontWeight: 600 } }, 'Корзина пока пуста'),
+                h(
+                  'p',
+                  { className: 'text-muted', style: { margin: '0 0 16px', fontSize: '13px' } },
+                  'Добавьте комплектующие из каталога, чтобы оформить их одним заказом.'
+                ),
+                h(
+                  'a',
+                  { className: 'button button--primary button--sm', href: 'catalog.html', onClick: () => setIsOpen(false) },
+                  'Перейти в каталог'
+                )
+              )
+            : h(
+                'form',
+                { className: 'order-form', onSubmit: handleCheckout },
+                h(
+                  'ul',
+                  { className: 'cart-items' },
+                  items.map(({ product, qty }) =>
+                    h(
+                      'li',
+                      { key: product.id, className: 'cart-item' },
+                      h('img', {
+                        className: 'cart-item__thumb',
+                        src: product.image,
+                        alt: product.name,
+                        width: 56,
+                        height: 42,
+                      }),
+                      h(
+                        'div',
+                        { className: 'cart-item__info' },
+                        h(
+                          'a',
+                          { className: 'cart-item__title', href: `product.html?id=${product.id}` },
+                          product.name
+                        ),
+                        h(
+                          'div',
+                          { className: 'cart-item__bottom' },
+                          h(
+                            'div',
+                            { className: 'qty-stepper' },
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'qty-stepper__btn',
+                                'aria-label': 'Уменьшить количество',
+                                onClick: () => store.updateCartQty(product.id, qty - 1),
+                              },
+                              '−'
+                            ),
+                            h('span', { className: 'qty-stepper__val' }, qty),
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'qty-stepper__btn',
+                                'aria-label': 'Увеличить количество',
+                                onClick: () => store.updateCartQty(product.id, qty + 1),
+                              },
+                              '+'
+                            )
+                          ),
+                          h('strong', { className: 'cart-item__price' }, store.formatPrice(product.price * qty)),
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'builder-slot__link-btn',
+                              onClick: () => store.removeFromCart(product.id),
+                            },
+                            'Удалить'
+                          )
+                        )
+                      )
+                    )
+                  )
+                ),
+                h(
+                  'div',
+                  { className: 'order-form__field' },
+                  h('label', { className: 'order-form__label', htmlFor: 'cart-delivery' }, 'Способ получения'),
+                  h(
+                    'select',
+                    {
+                      className: 'order-form__select',
+                      id: 'cart-delivery',
+                      value: delivery,
+                      onChange: (e) => setDelivery(e.target.value),
+                    },
+                    h('option', { value: 'pickup' }, 'Самовывоз (0 руб.)'),
+                    h('option', { value: 'courier' }, 'Курьер по Москве (от 30 000 ₽ — 0 руб.)'),
+                    h('option', { value: 'express' }, 'Экспресс за 2 часа (+890 руб.)')
+                  )
+                ),
+                h(
+                  'div',
+                  { className: 'order-form__field order-form__field--checkbox' },
+                  h(
+                    'label',
+                    { className: 'order-form__label', htmlFor: 'cart-use-bonuses' },
+                    h('input', {
+                      id: 'cart-use-bonuses',
+                      type: 'checkbox',
+                      disabled: maxRedeemable <= 0,
+                      checked: useBonuses && maxRedeemable > 0,
+                      onChange: (e) => {
+                        const checked = e.target.checked;
+                        setUseBonuses(checked);
+                        if (checked) setBonusInput(maxRedeemable);
+                      },
+                    }),
+                    h(
+                      'span',
+                      null,
+                      maxRedeemable > 0
+                        ? `Списать бонусы CoreClub (доступно до ${maxRedeemable.toLocaleString('ru-RU')} Б)`
+                        : 'Нет доступных бонусов для списания'
+                    )
+                  )
+                ),
+                useBonuses && maxRedeemable > 0
+                  ? h(
+                      'div',
+                      { className: 'bonus-slider-row' },
+                      h(
+                        'div',
+                        { className: 'bonus-slider-wrap' },
+                        h('input', {
+                          className: 'bonus-slider',
+                          id: 'cart-bonus-range',
+                          type: 'range',
+                          min: 0,
+                          max: maxRedeemable,
+                          step: 1,
+                          'aria-label': 'Выбор списываемых бонусов в корзине',
+                          value: Math.min(bonusInput, maxRedeemable),
+                          onChange: (e) =>
+                            setBonusInput(Math.max(0, Math.min(maxRedeemable, Number(e.target.value) || 0))),
+                        }),
+                        h(
+                          'div',
+                          { className: 'bonus-slider__scale' },
+                          h('span', null, '0 Б'),
+                          h('span', null, `${maxRedeemable.toLocaleString('ru-RU')} Б`)
+                        )
+                      ),
+                      h('input', {
+                        className: 'order-form__input',
+                        id: 'cart-bonus-amount',
+                        type: 'number',
+                        min: 0,
+                        max: maxRedeemable,
+                        'aria-label': 'Количество бонусов к списанию',
+                        value: Math.min(bonusInput, maxRedeemable),
+                        onChange: (e) =>
+                          setBonusInput(Math.max(0, Math.min(maxRedeemable, Number(e.target.value) || 0))),
+                      })
+                    )
+                  : null,
+                h(
+                  'div',
+                  { className: 'order-form__row' },
+                  h(
+                    'div',
+                    { className: 'order-form__field' },
+                    h('label', { className: 'order-form__label', htmlFor: 'cart-name' }, 'Имя *'),
+                    h('input', {
+                      className: 'order-form__input',
+                      id: 'cart-name',
+                      type: 'text',
+                      required: true,
+                      minLength: 2,
+                      value: name,
+                      onChange: (e) => setName(e.target.value),
+                    })
+                  ),
+                  h(
+                    'div',
+                    { className: 'order-form__field' },
+                    h('label', { className: 'order-form__label', htmlFor: 'cart-phone' }, 'Телефон *'),
+                    h('input', {
+                      className: 'order-form__input',
+                      id: 'cart-phone',
+                      type: 'tel',
+                      required: true,
+                      value: phone,
+                      onChange: (e) => setPhone(e.target.value),
+                    })
+                  )
+                ),
+                h(
+                  'div',
+                  { className: 'cart-drawer__summary' },
+                  h(
+                    'div',
+                    { className: 'order-summary__item' },
+                    h('span', null, 'Товары:'),
+                    h('strong', null, store.formatPrice(subtotal))
+                  ),
+                  h(
+                    'div',
+                    { className: 'order-summary__item' },
+                    h('span', null, 'Доставка:'),
+                    h('strong', null, deliveryPrice === 0 ? 'Бесплатно' : `+${store.formatPrice(deliveryPrice)}`)
+                  ),
+                  bonusesUsed > 0
+                    ? h(
+                        'div',
+                        { className: 'order-summary__item' },
+                        h('span', null, 'Списание бонусов:'),
+                        h('strong', { style: { color: 'var(--color-success)' } }, `−${store.formatPrice(bonusesUsed)}`)
+                      )
+                    : null,
+                  h(
+                    'div',
+                    { className: 'order-summary__item' },
+                    h('span', null, 'Начислим бонусов (1%):'),
+                    h('strong', { style: { color: 'var(--color-primary-light)' } }, `+${bonusCashback} Б`)
+                  ),
+                  h(
+                    'div',
+                    { className: 'order-summary__total', style: { margin: '10px 0' } },
+                    h('span', null, 'Итого:'),
+                    h('span', null, store.formatPrice(finalTotal))
+                  )
+                ),
+                h(
+                  'div',
+                  { className: 'order-form__actions' },
+                  h('button', { className: 'button button--primary', style: { flex: 1 }, type: 'submit' }, 'Оформить заказ'),
+                  h(
+                    'button',
+                    { className: 'button button--secondary', type: 'button', onClick: () => store.clearCart() },
+                    'Очистить'
+                  )
+                )
+              )
+        )
+      )
+    );
+  }
+
+  // ===============================
+  // 10. Сравнение товаров (плашка + таблица характеристик до 4 позиций)
+  // ===============================
+  function CompareBarAndModal() {
+    const { compare } = useElectroStore();
+    const [modalOpen, setModalOpen] = useState(false);
+    const [onlyDiff, setOnlyDiff] = useState(false);
+
+    useEffect(() => {
+      window.openCompareModal = () => setModalOpen(true);
+      const onKey = (e) => {
+        if (e.key === 'Escape') setModalOpen(false);
+      };
+      document.addEventListener('keydown', onKey);
+      return () => document.removeEventListener('keydown', onKey);
+    }, []);
+
+    const products = useMemo(
+      () => compare.map((id) => store.PRODUCTS.find((p) => p.id === id)).filter(Boolean),
+      [compare]
+    );
+
+    if (products.length === 0) return null;
+
+    const minPrice = Math.min(...products.map((p) => p.price));
+    const maxRating = Math.max(...products.map((p) => p.rating));
+
+    const rows = [
+      {
+        label: 'Цена',
+        values: products.map((p) => ({
+          text: store.formatPrice(p.price),
+          best: products.length > 1 && p.price === minPrice,
+        })),
+      },
+      {
+        label: 'Категория',
+        values: products.map((p) => ({ text: p.categoryTitle, best: false })),
+      },
+      {
+        label: 'Бренд',
+        values: products.map((p) => ({ text: p.brand, best: false })),
+      },
+      {
+        label: 'Рейтинг',
+        values: products.map((p) => ({
+          text: `★ ${p.rating.toFixed(1)}`,
+          best: products.length > 1 && p.rating === maxRating,
+        })),
+      },
+      {
+        label: 'Гарантия',
+        values: products.map((p) => ({ text: p.warranty, best: false })),
+      },
+      {
+        label: 'Сокет',
+        values: products.map((p) => ({ text: p.socket || '—', best: false })),
+      },
+      {
+        label: 'Энергопотребление (TDP)',
+        values: products.map((p) => ({ text: p.psuWatts ? `БП ${p.psuWatts} Вт` : `${p.tdp} Вт`, best: false })),
+      },
+      {
+        label: 'Статус',
+        values: products.map((p) => ({ text: store.getProductStatus(p), best: false })),
+      },
+    ];
+
+    const visibleRows = onlyDiff
+      ? rows.filter((row) => new Set(row.values.map((v) => v.text)).size > 1)
+      : rows;
+
+    return h(
+      React.Fragment,
+      null,
+      h(
+        'div',
+        { className: 'compare-bar', role: 'region', 'aria-label': 'Панель сравнения товаров' },
+        h('span', { className: 'compare-bar__count' }, `Сравнение: ${products.length} / ${store.MAX_COMPARE}`),
+        h(
+          'button',
+          {
+            className: 'button button--primary button--sm',
+            type: 'button',
+            id: 'open-compare-btn',
+            onClick: () => setModalOpen(true),
+          },
+          'Сравнить'
+        ),
+        h(
+          'button',
+          {
+            className: 'button button--secondary button--sm',
+            type: 'button',
+            onClick: () => {
+              store.clearCompare();
+              setModalOpen(false);
+            },
+          },
+          'Сбросить'
+        )
+      ),
+      modalOpen
+        ? h(
+            'div',
+            {
+              className: 'drawer-backdrop drawer-backdrop--center',
+              role: 'presentation',
+              onClick: (e) => {
+                if (e.target === e.currentTarget) setModalOpen(false);
+              },
+            },
+            h(
+              'div',
+              { className: 'compare-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Сравнение комплектующих' },
+              h(
+                'div',
+                { className: 'compare-modal__header' },
+                h(
+                  'div',
+                  null,
+                  h('h2', { className: 'cart-drawer__title' }, 'Сравнение комплектующих'),
+                  h(
+                    'label',
+                    { className: 'order-form__label', style: { display: 'inline-flex', alignItems: 'center', gap: '8px', marginTop: '6px', cursor: 'pointer' } },
+                    h('input', {
+                      type: 'checkbox',
+                      id: 'compare-only-diff',
+                      checked: onlyDiff,
+                      onChange: (e) => setOnlyDiff(e.target.checked),
+                    }),
+                    h('span', null, 'Показать только отличия')
+                  )
+                ),
+                h(
+                  'button',
+                  {
+                    className: 'order-dialog__close',
+                    style: { position: 'static' },
+                    type: 'button',
+                    'aria-label': 'Закрыть сравнение',
+                    onClick: () => setModalOpen(false),
+                  },
+                  '×'
+                )
+              ),
+              h(
+                'div',
+                { className: 'table-wrapper' },
+                h(
+                  'table',
+                  { className: 'product-table product-table--compare' },
+                  h(
+                    'thead',
+                    null,
+                    h(
+                      'tr',
+                      null,
+                      h('th', { className: 'product-table__cell product-table__cell--head' }, 'Параметр'),
+                      products.map((p) =>
+                        h(
+                          'th',
+                          { key: p.id, className: 'product-table__cell product-table__cell--head' },
+                          h(
+                            'div',
+                            { className: 'compare-col-head' },
+                            h('a', { href: `product.html?id=${p.id}`, className: 'compare-col-head__title' }, p.name),
+                            h(
+                              'div',
+                              { className: 'compare-col-head__actions' },
+                              p.available
+                                ? h(
+                                    'button',
+                                    {
+                                      type: 'button',
+                                      className: 'button button--primary button--sm',
+                                      onClick: () => store.addToCart(p.id, 1),
+                                    },
+                                    'В корзину'
+                                  )
+                                : null,
+                              h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  className: 'builder-slot__link-btn',
+                                  onClick: () => store.toggleCompare(p.id),
+                                },
+                                'Убрать'
+                              )
+                            )
+                          )
+                        )
+                      )
+                    )
+                  ),
+                  h(
+                    'tbody',
+                    null,
+                    visibleRows.map((row) =>
+                      h(
+                        'tr',
+                        { key: row.label },
+                        h('th', { className: 'product-table__cell product-table__cell--head', scope: 'row' }, row.label),
+                        row.values.map((cell, idx) =>
+                          h(
+                            'td',
+                            {
+                              key: idx,
+                              className: `product-table__cell${cell.best ? ' compare-cell--best' : ''}`,
+                            },
+                            cell.text
+                          )
+                        )
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          )
+        : null
+    );
+  }
+
+  function GlobalOverlays() {
+    return h(React.Fragment, null, h(ChatConsultantWidget), h(CartDrawer), h(CompareBarAndModal));
+  }
+
+  // ===============================
+  // 11. Блок «Недавно просмотренные» (product.html, catalog.html)
+  // ===============================
+  function RecentlyViewedSection() {
+    const { recent } = useElectroStore();
+    const currentId = Number(new URLSearchParams(window.location.search).get('id')) || null;
+    const isProductPage = window.location.pathname.endsWith('product.html');
+    const items = useMemo(() => {
+      const list = recent
+        .map((id) => store.PRODUCTS.find((p) => p.id === id))
+        .filter(Boolean);
+      if (isProductPage && currentId && list.length > 1) {
+        return list.filter((p) => p.id !== currentId);
+      }
+      return list;
+    }, [recent, currentId, isProductPage]);
+
+    if (items.length === 0) return null;
+
+    return h(
+      'section',
+      { className: 'section', id: 'recently-viewed' },
+      h(
+        'div',
+        { className: 'section__header' },
+        h(
+          'div',
+          null,
+          h('h2', { className: 'section__title' }, 'Недавно просмотренные'),
+          h('p', { className: 'section__text' }, 'Комплектующие, которые вы открывали ранее.')
+        )
+      ),
+      h(
+        'div',
+        { className: 'products-grid' },
+        items.map((product) => h(ProductCard, { key: product.id, product }))
+      )
+    );
+  }
+
   const mount = (elementId, Component) => {
     const container = document.getElementById(elementId);
     if (container) {
@@ -2214,10 +2905,11 @@
   };
 
   mount('react-header-actions', HeaderActionsWidget);
-  mount('react-chat-root', ChatConsultantWidget);
+  mount('react-chat-root', GlobalOverlays);
   mount('react-catalog-root', CatalogApp);
   mount('react-account-root', AccountApp);
   mount('react-order-root', OrderFormApp);
   mount('react-favorites-root', FavoritesApp);
   mount('react-configurator-root', ConfiguratorApp);
+  mount('react-recent-root', RecentlyViewedSection);
 })();

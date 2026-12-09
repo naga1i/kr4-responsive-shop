@@ -512,6 +512,15 @@ body {
 }
 
 /* На узких мобильных экранах компактнее плавающие кнопки, чтобы они не сталкивались */
+@media (max-width: 639px) {
+  .compare-bar {
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 24px);
+    padding: 8px 10px;
+    gap: 6px;
+  }
+}
+
 @media (max-width: 420px) {
   .chat-widget__toggle {
     padding: 8px 12px;

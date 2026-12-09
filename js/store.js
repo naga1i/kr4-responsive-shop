@@ -9,6 +9,10 @@
     ORDERS: 'coremirea-orders',
     FAVORITES: 'coremirea-favorites',
     BUILD: 'coremirea-pc-build',
+    CART: 'coremirea-cart',
+    COMPARE: 'coremirea-compare',
+    RECENT: 'coremirea-recent',
+    REVIEWS: 'coremirea-reviews',
   };
 
   const PRODUCTS = [
@@ -621,6 +625,136 @@
     emitChange({ type: 'build', build: buildObj });
   };
 
+  // --- Корзина покупок ---
+  const getCart = () => {
+    const stored = safeReadJson(STORAGE_KEYS.CART, []);
+    if (!Array.isArray(stored)) return [];
+    const validIds = new Set(PRODUCTS.filter((p) => p.available).map((p) => p.id));
+    return stored
+      .filter((item) => item && validIds.has(Number(item.productId)))
+      .map((item) => ({
+        productId: Number(item.productId),
+        qty: Math.max(1, Math.min(10, Number(item.qty) || 1)),
+      }));
+  };
+
+  const getCartCount = () => getCart().reduce((sum, item) => sum + item.qty, 0);
+
+  const addToCart = (productId, qty = 1) => {
+    const id = Number(productId);
+    const prod = PRODUCTS.find((p) => p.id === id && p.available);
+    if (!prod) return getCart();
+    const current = getCart();
+    const existing = current.find((item) => item.productId === id);
+    const next = existing
+      ? current.map((item) =>
+          item.productId === id ? { ...item, qty: Math.min(10, item.qty + Math.max(1, Number(qty) || 1)) } : item
+        )
+      : [...current, { productId: id, qty: Math.max(1, Math.min(10, Number(qty) || 1)) }];
+    safeWriteJson(STORAGE_KEYS.CART, next);
+    emitChange({ type: 'cart', cart: next });
+    return next;
+  };
+
+  const updateCartQty = (productId, qty) => {
+    const id = Number(productId);
+    const parsed = Number(qty) || 0;
+    const current = getCart();
+    const next =
+      parsed <= 0
+        ? current.filter((item) => item.productId !== id)
+        : current.map((item) => (item.productId === id ? { ...item, qty: Math.min(10, parsed) } : item));
+    safeWriteJson(STORAGE_KEYS.CART, next);
+    emitChange({ type: 'cart', cart: next });
+    return next;
+  };
+
+  const removeFromCart = (productId) => updateCartQty(productId, 0);
+
+  const clearCart = () => {
+    safeWriteJson(STORAGE_KEYS.CART, []);
+    emitChange({ type: 'cart', cart: [] });
+    return [];
+  };
+
+  // --- Сравнение товаров (до 4 шт.) ---
+  const MAX_COMPARE = 4;
+
+  const getCompare = () => {
+    const stored = safeReadJson(STORAGE_KEYS.COMPARE, []);
+    if (!Array.isArray(stored)) return [];
+    const validIds = new Set(PRODUCTS.map((p) => p.id));
+    return stored.map(Number).filter((id) => validIds.has(id)).slice(0, MAX_COMPARE);
+  };
+
+  const isCompared = (productId) => getCompare().includes(Number(productId));
+
+  const toggleCompare = (productId) => {
+    const id = Number(productId);
+    if (!PRODUCTS.some((p) => p.id === id)) return { list: getCompare(), limitReached: false };
+    const current = getCompare();
+    if (current.includes(id)) {
+      const next = current.filter((item) => item !== id);
+      safeWriteJson(STORAGE_KEYS.COMPARE, next);
+      emitChange({ type: 'compare', compare: next });
+      return { list: next, limitReached: false };
+    }
+    if (current.length >= MAX_COMPARE) {
+      return { list: current, limitReached: true };
+    }
+    const next = [...current, id];
+    safeWriteJson(STORAGE_KEYS.COMPARE, next);
+    emitChange({ type: 'compare', compare: next });
+    return { list: next, limitReached: false };
+  };
+
+  const clearCompare = () => {
+    safeWriteJson(STORAGE_KEYS.COMPARE, []);
+    emitChange({ type: 'compare', compare: [] });
+    return [];
+  };
+
+  // --- Недавно просмотренные товары (последние 4) ---
+  const getRecentlyViewed = () => {
+    const stored = safeReadJson(STORAGE_KEYS.RECENT, []);
+    if (!Array.isArray(stored)) return [];
+    const validIds = new Set(PRODUCTS.map((p) => p.id));
+    return stored.map(Number).filter((id) => validIds.has(id)).slice(0, 4);
+  };
+
+  const addRecentlyViewed = (productId) => {
+    const id = Number(productId);
+    if (!PRODUCTS.some((p) => p.id === id)) return getRecentlyViewed();
+    const next = [id, ...getRecentlyViewed().filter((item) => item !== id)].slice(0, 4);
+    safeWriteJson(STORAGE_KEYS.RECENT, next);
+    emitChange({ type: 'recent', recent: next });
+    return next;
+  };
+
+  // --- Пользовательские отзывы ---
+  const getUserReviews = () => {
+    const stored = safeReadJson(STORAGE_KEYS.REVIEWS, []);
+    return Array.isArray(stored) ? stored : [];
+  };
+
+  const addUserReview = ({ author, productName, rating = 5, text }) => {
+    const cleanAuthor = String(author || '').trim();
+    const cleanText = String(text || '').trim();
+    if (!cleanAuthor || !cleanText) return null;
+    const review = {
+      id: Date.now(),
+      author: cleanAuthor,
+      productName: String(productName || 'Комплектующие CoreMirea').trim(),
+      rating: Math.max(1, Math.min(5, Number(rating) || 5)),
+      text: cleanText,
+      date: new Date().toISOString().slice(0, 10),
+    };
+    const next = [review, ...getUserReviews()];
+    safeWriteJson(STORAGE_KEYS.REVIEWS, next);
+    emitChange({ type: 'reviews', reviews: next });
+    return review;
+  };
+
   setTheme(getTheme());
 
   window.ElectroStore = {
@@ -630,6 +764,7 @@
     BUILDER_ADDONS,
     BONUS_RATE,
     MAX_BONUS_SHARE,
+    MAX_COMPARE,
     formatPrice,
     calculateDiscount,
     getProductStatus,
@@ -651,5 +786,19 @@
     clearFavorites,
     getSavedBuild,
     saveBuild,
+    getCart,
+    getCartCount,
+    addToCart,
+    updateCartQty,
+    removeFromCart,
+    clearCart,
+    getCompare,
+    isCompared,
+    toggleCompare,
+    clearCompare,
+    getRecentlyViewed,
+    addRecentlyViewed,
+    getUserReviews,
+    addUserReview,
   };
 })();

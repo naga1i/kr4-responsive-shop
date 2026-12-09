@@ -11,6 +11,7 @@
 
   const productId = Number(new URLSearchParams(window.location.search).get('id')) || 1;
   const product = store.getProductById(productId);
+  store.addRecentlyViewed(product.id);
 
   document.title = `${product.name} — CoreMirea`;
 
@@ -28,6 +29,8 @@
   const configLink = document.getElementById('product-config-link');
   const builderLink = document.getElementById('product-builder-link');
   const favBtn = document.getElementById('product-favorite-btn');
+  const cartBtn = document.getElementById('product-cart-btn');
+  const compareBtn = document.getElementById('product-compare-btn');
   const specsTbody = document.getElementById('product-specs-tbody');
 
   if (breadcrumbEl) breadcrumbEl.textContent = product.name;
@@ -91,6 +94,18 @@
     favBtn.setAttribute('aria-pressed', String(active));
     const textEl = favBtn.querySelector('.js-favorite-label');
     if (textEl) textEl.textContent = active ? 'В избранном' : 'В избранное';
+  }
+
+  if (cartBtn) {
+    cartBtn.dataset.productId = String(product.id);
+    if (!product.available) {
+      cartBtn.disabled = true;
+      cartBtn.textContent = 'Нет в наличии';
+    }
+  }
+
+  if (compareBtn) {
+    compareBtn.dataset.productId = String(product.id);
   }
 
   if (specsTbody) {

@@ -99,18 +99,22 @@
         <p class="product__price" id="product-price">83 490 руб.</p>
 
         <div class="product__actions">
-          <button class="button button--primary js-quick-order" type="button" id="product-quick-order" data-product-id="1">
+          <button class="button button--primary js-add-cart" type="button" id="product-cart-btn" data-product-id="1">
+            В корзину
+          </button>
+          <button class="button button--secondary js-quick-order" type="button" id="product-quick-order" data-product-id="1">
             Быстрый заказ
           </button>
-          <a class="button button--secondary" id="product-config-link" href="order.html?id=1">
-            Оформить с доставкой
-          </a>
           <a class="button button--secondary" id="product-builder-link" href="configurator.html?add=1">
             В конфигуратор ПК
           </a>
           <button class="button button--secondary button--favorite js-favorite-toggle" type="button" id="product-favorite-btn" data-product-id="1" aria-pressed="false">
             <svg class="icon-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
             <span class="js-favorite-label">В избранное</span>
+          </button>
+          <button class="button button--secondary js-compare-toggle" type="button" id="product-compare-btn" data-product-id="1" aria-pressed="false">
+            <svg class="icon-compare" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+            <span class="js-compare-label">Сравнить</span>
           </button>
         </div>
       </div>
@@ -198,6 +202,7 @@
         </table>
       </div>
     </section>
+    <div id="react-recent-root"></div>
   </main>
 
   <footer class="site-footer">
